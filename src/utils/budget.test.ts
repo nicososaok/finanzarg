@@ -13,10 +13,13 @@ describe('FinanzArg - Lógica de Presupuestos', () => {
     const expenses = calculateExpensesByCategory(mockTransactions);
     expect(expenses['Supermercado']).toBe(40000);
     expect(expenses['Servicios']).toBe(15000);
+    expect(expenses['Sueldo']).toBeUndefined(); // Los ingresos no deben sumarse en egresos
   });
 
   it('debe calcular correctamente el porcentaje de progreso del presupuesto', () => {
     expect(calculateBudgetProgress(40000, 50000)).toBe(80);
     expect(calculateBudgetProgress(60000, 50000)).toBe(100); // Tope máximo 100%
+    expect(calculateBudgetProgress(0, 50000)).toBe(0);
+    expect(calculateBudgetProgress(10000, 0)).toBe(0); // Evita división por cero
   });
 });

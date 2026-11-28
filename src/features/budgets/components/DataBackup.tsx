@@ -1,6 +1,6 @@
 import React, { useRef } from 'react';
-import { Transaction } from '../utils/finance';
-import { exportToCSV, parseCSVToTransactions } from '../utils/exportImport';
+import { Transaction } from '../../../utils/finance';
+import { exportToCSV, parseCSVToTransactions } from '../../../utils/exportImport';
 
 interface DataBackupProps {
   transactions: Transaction[];
