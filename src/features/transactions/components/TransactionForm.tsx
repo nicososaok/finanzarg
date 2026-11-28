@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Transaction, NewTransaction, TransactionType, TransactionCategory, PaymentMethod, Currency } from '../types';
+import { todayISO } from '../utils/dateFormatter';
 
 interface TransactionFormProps {
   initialData?: Transaction;
@@ -39,7 +40,7 @@ export const TransactionForm: React.FC<TransactionFormProps> = ({
   const [customCategoryInput, setCustomCategoryInput] = useState('');
 
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>(initialData?.paymentMethod || 'debit_card');
-  const [date, setDate] = useState(initialData?.date || new Date().toISOString().slice(0, 10));
+  const [date, setDate] = useState(initialData?.date || todayISO());
   const [tagsInput, setTagsInput] = useState(initialData?.tags ? initialData.tags.join(', ') : '');
 
   const handleCategoryChange = (e: React.ChangeEvent<HTMLSelectElement>) => {

@@ -1,7 +1,8 @@
 import jsPDF from 'jspdf';
 import 'jspdf-autotable';
 import { Transaction, Currency } from '../../transactions/types/transaction.types';
-import { formatCurrency } from '../../transactions/utils/currencyFormatter';
+import { formatCurrency, roundAmount } from '../../transactions/utils/currencyFormatter';
+import { todayISO } from '../../transactions/utils/dateFormatter';
 
 /**
  * 1. Exportación a CSV compatible con Excel en español (punto y coma y BOM UTF-8)
@@ -47,12 +48,15 @@ export const exportToCsv = (transactions: Transaction[], filename = 'finanzarg_r
 interface ExportPdfOptions {
   transactions: Transaction[];
   displayCurrency: Currency;
+  /** Convierte cada transacción a `displayCurrency` (el `normalizeAmount` de useTransactions) */
+  normalizeAmount: (tx: Transaction) => number;
   periodLabel?: string;
 }
 
 export const exportToPdf = ({
   transactions,
   displayCurrency,
+  normalizeAmount,
   periodLabel = 'Histórico completo',
 }: ExportPdfOptions) => {
   const doc = new jsPDF();
@@ -70,15 +74,20 @@ export const exportToPdf = ({
   doc.text(`Generado el: ${new Date().toLocaleDateString('es-AR')}`, 14, 32);
 
   // Totales rápidos del reporte
-  const totalIncome = transactions
-    .filter((t) => t.type === 'income')
-    .reduce((acc, t) => acc + t.amount, 0);
+  // Los totales se convierten a la moneda del reporte; el detalle muestra cada monto en su moneda original
+  const totalIncome = roundAmount(
+    transactions
+      .filter((t) => t.type === 'income')
+      .reduce((acc, t) => acc + normalizeAmount(t), 0)
+  );
 
-  const totalExpense = transactions
-    .filter((t) => t.type === 'expense')
-    .reduce((acc, t) => acc + t.amount, 0);
+  const totalExpense = roundAmount(
+    transactions
+      .filter((t) => t.type === 'expense')
+      .reduce((acc, t) => acc + normalizeAmount(t), 0)
+  );
 
-  const netBalance = totalIncome - totalExpense;
+  const netBalance = roundAmount(totalIncome - totalExpense);
 
   doc.setFontSize(11);
   doc.setFont('helvetica', 'bold');
@@ -128,5 +137,5 @@ export const exportToPdf = ({
   });
 
   // Guardar archivo PDF
-  doc.save(`finanzarg_reporte_${new Date().toISOString().slice(0, 10)}.pdf`);
+  doc.save(`finanzarg_reporte_${todayISO()}.pdf`);
 };

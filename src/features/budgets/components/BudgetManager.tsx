@@ -1,27 +1,40 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { Target } from 'lucide-react';
+import { Transaction } from '../../transactions/types/transaction.types';
+import { todayISO } from '../../transactions/utils/dateFormatter';
+import {
+  BudgetLimit,
+  calculateMonthlySpendingARS,
+  parseStoredBudgets,
+} from '../utils/budgetSpending';
 
-interface BudgetLimit {
-  category: string;
-  limit: number;
-}
+const BUDGETS_STORAGE_KEY = 'finanzarg_budgets';
 
 interface BudgetManagerProps {
-  transactions: { type: string; category: string; amount: number; }[];
+  transactions: Transaction[];
   categories: string[];
+  /** Tipo de cambio de referencia (ARS por 1 USD), para gastos sin TC propio */
+  usdRate: number;
 }
 
-export const BudgetManager: React.FC<BudgetManagerProps> = ({ transactions, categories }) => {
+export const BudgetManager: React.FC<BudgetManagerProps> = ({ transactions, categories, usdRate }) => {
   const [budgets, setBudgets] = useState<BudgetLimit[]>(() => {
-    const saved = localStorage.getItem('finanzarg_budgets');
-    return saved ? JSON.parse(saved) : [];
+    try {
+      return parseStoredBudgets(localStorage.getItem(BUDGETS_STORAGE_KEY));
+    } catch {
+      return [];
+    }
   });
 
   const [selectedCategory, setSelectedCategory] = useState(categories[0] || '');
   const [limitInput, setLimitInput] = useState('');
 
   useEffect(() => {
-    localStorage.setItem('finanzarg_budgets', JSON.stringify(budgets));
+    try {
+      localStorage.setItem(BUDGETS_STORAGE_KEY, JSON.stringify(budgets));
+    } catch (error) {
+      console.error('Error guardando presupuestos en localStorage:', error);
+    }
   }, [budgets]);
 
   const handleSaveBudget = (e: React.FormEvent) => {
@@ -30,11 +43,9 @@ export const BudgetManager: React.FC<BudgetManagerProps> = ({ transactions, cate
     if (!selectedCategory || isNaN(limitNum) || limitNum <= 0) return;
 
     setBudgets((prev) => {
-      const existingIndex = prev.findIndex((b) => b.category === selectedCategory);
-      if (existingIndex >= 0) {
-        const updated = [...prev];
-        updated[existingIndex].limit = limitNum;
-        return updated;
+      const exists = prev.some((b) => b.category === selectedCategory);
+      if (exists) {
+        return prev.map((b) => (b.category === selectedCategory ? { ...b, limit: limitNum } : b));
       }
       return [...prev, { category: selectedCategory, limit: limitNum }];
     });
@@ -42,19 +53,22 @@ export const BudgetManager: React.FC<BudgetManagerProps> = ({ transactions, cate
     setLimitInput('');
   };
 
-  const expenseMap = transactions
-    .filter(t => t.type === 'expense')
-    .reduce((acc, t) => {
-      acc[t.category] = (acc[t.category] || 0) + t.amount;
-      return acc;
-    }, {} as Record<string, number>);
+  // Gasto del mes en curso, siempre en ARS (los gastos en USD se convierten con su TC)
+  const monthKey = todayISO().slice(0, 7);
+  const expenseMap = useMemo(
+    () => calculateMonthlySpendingARS(transactions, monthKey, usdRate),
+    [transactions, monthKey, usdRate]
+  );
 
   return (
     <div className="flex flex-col rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-neutral-800 dark:bg-neutral-950">
-      <div className="flex items-center gap-2 mb-6">
+      <div className="flex items-center gap-2 mb-1">
         <Target className="w-5 h-5 text-slate-900 dark:text-white" />
         <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">Presupuestos por Categoría</h2>
       </div>
+      <p className="text-xs text-slate-500 dark:text-slate-400 mb-6">
+        Límites mensuales en pesos. Se compara con el gasto del mes en curso; los gastos en USD se convierten con su tipo de cambio.
+      </p>
 
       <form onSubmit={handleSaveBudget} className="flex flex-col sm:flex-row gap-3 mb-6">
         <select
@@ -69,7 +83,7 @@ export const BudgetManager: React.FC<BudgetManagerProps> = ({ transactions, cate
 
         <input
           type="number"
-          placeholder="Límite máximo ($)"
+          placeholder="Límite mensual (ARS $)"
           value={limitInput}
           onChange={(e) => setLimitInput(e.target.value)}
           min="1"

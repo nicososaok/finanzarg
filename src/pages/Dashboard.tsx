@@ -31,17 +31,20 @@ const BASE_CATEGORIES = [
 export const Dashboard: React.FC = () => {
   // Estado para el Modo Oscuro / Claro (Dark mode por defecto con fondo negro)
   const [darkMode, setDarkMode] = useState<boolean>(() => {
-    const saved = localStorage.getItem('finanzarg_theme');
-    return saved ? saved === 'dark' : true;
+    try {
+      const saved = localStorage.getItem('finanzarg_theme');
+      return saved ? saved === 'dark' : true;
+    } catch {
+      return true; // localStorage bloqueado (modo privado, políticas del navegador)
+    }
   });
 
   useEffect(() => {
-    if (darkMode) {
-      document.documentElement.classList.add('dark');
-      localStorage.setItem('finanzarg_theme', 'dark');
-    } else {
-      document.documentElement.classList.remove('dark');
-      localStorage.setItem('finanzarg_theme', 'light');
+    document.documentElement.classList.toggle('dark', darkMode);
+    try {
+      localStorage.setItem('finanzarg_theme', darkMode ? 'dark' : 'light');
+    } catch {
+      // Sin persistencia: el tema sigue funcionando durante la sesión
     }
   }, [darkMode]);
 
@@ -115,7 +118,6 @@ export const Dashboard: React.FC = () => {
   };
 
   const handleFormSubmit = (data: NewTransaction) => {
-    console.log('1. Llegó al Dashboard:', data);
     if (editingTransaction) {
       updateTransaction(editingTransaction.id, data);
       addToast('Transacción actualizada exitosamente', 'success');
@@ -144,7 +146,7 @@ export const Dashboard: React.FC = () => {
   };
 
   const handleExportPdf = () => {
-    exportToPdf({ transactions: filteredTransactions, displayCurrency });
+    exportToPdf({ transactions: filteredTransactions, displayCurrency, normalizeAmount });
     addToast('Reporte PDF generado con éxito', 'success');
   };
 
@@ -344,6 +346,7 @@ export const Dashboard: React.FC = () => {
         <BudgetManager
           transactions={transactions}
           categories={allAvailableCategories}
+          usdRate={globalUsdRate}
         />
       </main>
 

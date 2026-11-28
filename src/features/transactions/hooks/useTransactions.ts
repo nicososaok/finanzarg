@@ -6,6 +6,8 @@ import {
   FinancialMetrics,
 } from '../types/transaction.types';
 import { roundAmount } from '../utils/currencyFormatter';
+import { convertAmount } from '../utils/currencyConversion';
+import { parseStoredTransactions } from '../utils/transactionStorage';
 import { SEED_TRANSACTIONS } from '../data/seedTransactions';
 
 const STORAGE_KEY = 'finanzarg_transactions_v1';
@@ -17,11 +19,8 @@ interface UseTransactionsProps {
 export const useTransactions = ({ defaultUsdRate = 1200 }: UseTransactionsProps = {}) => {
   const [transactions, setTransactions] = useState<Transaction[]>(() => {
     try {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      if (!saved) return SEED_TRANSACTIONS;
-
-      const parsed = JSON.parse(saved);
-      return Array.isArray(parsed) && parsed.length > 0 ? parsed : SEED_TRANSACTIONS;
+      // Una lista vacía guardada se respeta: solo la primera visita carga los datos de ejemplo
+      return parseStoredTransactions(localStorage.getItem(STORAGE_KEY), SEED_TRANSACTIONS);
     } catch (error) {
       console.error('Error leyendo transacciones de localStorage:', error);
       return SEED_TRANSACTIONS;
@@ -88,24 +87,7 @@ export const useTransactions = ({ defaultUsdRate = 1200 }: UseTransactionsProps 
   }, []);
 
   const normalizeAmount = useCallback(
-    (tx: Transaction): number => {
-      const baseAmount = Number(tx.amount);
-      if (!Number.isFinite(baseAmount)) return 0;
-      if (tx.currency === displayCurrency) return roundAmount(baseAmount);
-
-      const rate =
-        typeof tx.exchangeRate === 'number' && Number.isFinite(tx.exchangeRate) && tx.exchangeRate > 0
-          ? tx.exchangeRate
-          : globalUsdRate;
-
-      if (displayCurrency === 'ARS' && tx.currency === 'USD') {
-        return roundAmount(baseAmount * rate);
-      }
-      if (displayCurrency === 'USD' && tx.currency === 'ARS') {
-        return roundAmount(baseAmount / rate);
-      }
-      return roundAmount(baseAmount);
-    },
+    (tx: Transaction): number => convertAmount(tx, displayCurrency, globalUsdRate),
     [displayCurrency, globalUsdRate]
   );
 
